@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Pierce VR Museum</title>
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; font-family: Arial, sans-serif; }
+    .hud {
+      position: fixed; left: 16px; top: 16px; z-index: 10; color: #fff;
+      background: rgba(0,0,0,.55); padding: 12px 14px; border-radius: 12px; max-width: 340px;
+      line-height: 1.35; font-size: 14px; backdrop-filter: blur(6px);
+    }
+    .hud strong { display: block; margin-bottom: 6px; font-size: 15px; }
+    .badge { display:inline-block; margin-top:6px; padding:4px 8px; border-radius:999px; background:#b8103b; font-size:12px; }
+    .footer {
+      position: fixed; right: 16px; bottom: 16px; z-index: 10; color: #fff;
+      background: rgba(0,0,0,.45); padding: 8px 10px; border-radius: 999px; font-size: 12px;
+    }
+    @media (max-width: 768px) {
+      .hud { max-width: calc(100vw - 32px); font-size: 13px; }
+      .footer { right: 10px; bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <strong>Pierce VR Museum</strong>
+    Κοίταξε 2 δευτ. τα hotspots για να ανοίξεις κάθε έκθεμα ή τα βέλη στο πάτωμα για μετακίνηση.<br>
+    Πάτησε <b>Enter VR</b> για χρήση με μάσκα κινητού (Cardboard-style).
+    <div class="badge">Gaze interaction ενεργό</div>
+  </div>
+  <div class="footer">WebXR / mobile browser experience</div>
+
+  <a-scene
+    renderer="colorManagement: true; physicallyCorrectLights: true; antialias: true"
+    background="color: #101214"
+    vr-mode-ui="enabled: true"
+    device-orientation-permission-ui="enabled: true"
+    loading-screen="dotsColor: #b8103b; backgroundColor: #101214"
+    embedded="false">
+
+    <a-assets timeout="30000">
+      <img id="logoPierce" src="assets/logo-pierce.png" crossorigin="anonymous">
+      <a-asset-item id="discobolusAsset" src="assets/%CE%9F%20%CE%94%CE%99%CE%A3%CE%9A%CE%9F%CE%92%CE%9F%CE%9B%CE%9F%CE%A3%20%CE%A4%CE%9F%CE%A5%20%CE%9C%CE%A5%CE%A1%CE%A9%CE%9D%CE%91.glb"></a-asset-item>
+      <a-asset-item id="charioteerAsset" src="assets/%CE%9F%20%CE%97%CE%9D%CE%99%CE%9F%CE%A7%CE%9F%CE%A3%20%CE%A4%CE%A9%CE%9D%20%CE%94%CE%95%CE%9B%CE%A6%CE%A9%CE%9D.glb"></a-asset-item>
+      <a-asset-item id="doryphorosAsset" src="assets/%CE%9F%20%CE%94%CE%9F%CE%A1%CE%A5%CE%A6%CE%9F%CE%A1%CE%9F%CE%A3.glb"></a-asset-item>
+      <a-asset-item id="aphroditeAsset" src="assets/%CE%97%20%CE%91%CE%A6%CE%A1%CE%9F%CE%94%CE%99%CE%A4%CE%97%20%CE%A4%CE%97%CE%A3%20%CE%9C%CE%97%CE%9B%CE%9F%CE%A5.glb"></a-asset-item>
+      <a-asset-item id="zeusAsset" src="assets/%CE%9F%20%CE%94%CE%99%CE%91%CE%A3%20%CE%A4%CE%9F%CE%A5%20%CE%91%CE%A1%CE%A4%CE%95%CE%9C%CE%99%CE%A3%CE%99%CE%9F%CE%A5.glb"></a-asset-item>
+    </a-assets>
+
+    <script>
+      const EXHIBITS = {
+        discobolus: {
+          asset: '#discobolusAsset',
+          label: 'Ο Δισκοβόλος του Μύρωνα',
+          focusPos: '-4 1.6 -6.1',
+          focusRot: '0 25 0',
+          inspectHeight: 2.9,
+          yaw: 14
+        },
+        charioteer: {
+          asset: '#charioteerAsset',
+          label: 'Ο Ηνίοχος των Δελφών',
+          focusPos: '0 1.6 -6.25',
+          focusRot: '0 0 0',
+          inspectHeight: 3.0,
+          yaw: -4
+        },
+        doryphoros: {
+          asset: '#doryphorosAsset',
+          label: 'Ο Δορυφόρος',
+          focusPos: '4 1.6 -6.1',
+          focusRot: '0 -25 0',
+          inspectHeight: 2.95,
+          yaw: 10
+        },
+        aphrodite: {
+          asset: '#aphroditeAsset',
+          label: 'Η Αφροδίτη της Μήλου',
+          focusPos: '-2.8 1.6 0.1',
+          focusRot: '0 62 0',
+          inspectHeight: 3.0,
+          yaw: 10
+        },
+        zeus: {
+          asset: '#zeusAsset',
+          label: 'Ο Δίας του Αρτεμισίου',
+          focusPos: '2.8 1.6 0.1',
+          focusRot: '0 -62 0',
+          inspectHeight: 3.1,
+          yaw: -12
+        }
+      };
+
+      AFRAME.registerComponent('fit-model', {
+        schema: {
+          targetHeight: {type: 'number', default: 2.15},
+          baseY: {type: 'number', default: 0.92},
+          yaw: {type: 'number', default: 0},
+          inspection: {type: 'boolean', default: false}
+        },
+        init() {
+          this.el.addEventListener('model-loaded', () => this.fit());
+        },
+        fit() {
+          const object3D = this.el.getObject3D('mesh');
+          if (!object3D) return;
+          object3D.rotation.set(0, 0, 0);
+          const box0 = new THREE.Box3().setFromObject(object3D);
+          const size0 = new THREE.Vector3();
+          box0.getSize(size0);
+
+          if (size0.z > size0.y && size0.z >= size0.x) {
+            object3D.rotation.x = -Math.PI / 2;
+          } else if (size0.x > size0.y && size0.x >= size0.z) {
+            object3D.rotation.z = Math.PI / 2;
+          }
+          object3D.rotation.y += THREE.MathUtils.degToRad(this.data.yaw);
+          object3D.updateMatrixWorld(true);
+
+          const box = new THREE.Box3().setFromObject(object3D);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const height = Math.max(size.y, 0.001);
+          const scale = Math.min(this.data.targetHeight / height, 2.5 / maxDim * 3.0);
+          object3D.scale.setScalar(scale);
+          object3D.updateMatrixWorld(true);
+
+          const scaledBox = new THREE.Box3().setFromObject(object3D);
+          const scaledCenter = new THREE.Vector3();
+          const scaledSize = new THREE.Vector3();
+          scaledBox.getCenter(scaledCenter);
+          scaledBox.getSize(scaledSize);
+
+          object3D.position.x -= scaledCenter.x;
+          object3D.position.z -= scaledCenter.z;
+          object3D.position.y += this.data.baseY - scaledBox.min.y;
+
+          object3D.traverse((node) => {
+            if (node.isMesh) {
+              node.castShadow = true;
+              node.receiveShadow = true;
+              if (node.material) {
+                node.material.envMapIntensity = 0.9;
+                node.material.needsUpdate = true;
+              }
+            }
+          });
+
+          if (this.data.inspection) {
+            this.el.setAttribute('animation', 'property: rotation; to: 0 360 0; loop: true; dur: 22000; easing: linear');
+          }
+        }
+      });
+
+      AFRAME.registerComponent('gaze-teleport', {
+        schema: {target: {type: 'selector'}, rotation: {type: 'string', default: '0 0 0'}},
+        init() {
+          this.el.classList.add('clickable');
+          this.el.addEventListener('click', () => {
+            const rig = document.querySelector('#rig');
+            if (!rig || !this.data.target) return;
+            const p = this.data.target.getAttribute('position');
+            rig.removeAttribute('animation__move');
+            rig.setAttribute('position', `${p.x} ${p.y} ${p.z}`);
+            rig.setAttribute('rotation', this.data.rotation);
+          });
+        }
+      });
+
+      AFRAME.registerComponent('open-exhibit', {
+        schema: {key: {type: 'string'}},
+        init() {
+          this.el.classList.add('clickable');
+          this.el.addEventListener('click', () => {
+            const config = EXHIBITS[this.data.key];
+            if (!config) return;
+            const rig = document.querySelector('#rig');
+            rig.removeAttribute('animation__move');
+            rig.setAttribute('position', config.focusPos);
+            rig.setAttribute('rotation', config.focusRot);
+          });
+        }
+      });
+
+      AFRAME.registerComponent('close-inspection', {
+        init() {
+          this.el.classList.add('clickable');
+          this.el.addEventListener('click', () => {
+            const rig = document.querySelector('#rig');
+            const museumRoot = document.querySelector('#museumRoot');
+            const inspectionRoot = document.querySelector('#inspectionRoot');
+            const prevPos = inspectionRoot.dataset.prevPos || '0 1.6 8';
+            const prevRot = inspectionRoot.dataset.prevRot || '0 180 0';
+            museumRoot.setAttribute('visible', 'true');
+            inspectionRoot.setAttribute('visible', 'false');
+            rig.setAttribute('position', prevPos);
+            rig.setAttribute('rotation', prevRot);
+          });
+        }
+      });
+    </script>
+
+    <a-entity id="rig" position="0 1.6 8" rotation="0 180 0">
+      <a-camera look-controls wasd-controls-enabled="false">
+        <a-cursor
+          color="#F5F5F5"
+          fuse="true"
+          fuse-timeout="2000"
+          raycaster="objects: .clickable"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.013"
+          material="shader: flat; opacity: 0.95"
+          animation__fusing="property: scale; startEvents: fusing; dur: 2000; from: 1 1 1; to: 0.65 0.65 0.65"
+          animation__reset="property: scale; startEvents: mouseleave; dur: 150; to: 1 1 1">
+        </a-cursor>
+      </a-camera>
+    </a-entity>
+
+    <a-entity id="museumRoot">
+      <!-- Lighting -->
+      <a-entity light="type: ambient; color: #d5d8de; intensity: 0.65"></a-entity>
+      <a-entity light="type: directional; color: #fff6e8; intensity: 0.7" position="0 8 4"></a-entity>
+      <a-entity light="type: spot; color: #fff1dc; intensity: 2.1; angle: 22; penumbra: 0.45; castShadow: true" position="-4 6 -4" rotation="-80 0 0"></a-entity>
+      <a-entity light="type: spot; color: #fff1dc; intensity: 2.2; angle: 22; penumbra: 0.45; castShadow: true" position="0 6 -4" rotation="-80 0 0"></a-entity>
+      <a-entity light="type: spot; color: #fff1dc; intensity: 2.1; angle: 22; penumbra: 0.45; castShadow: true" position="4 6 -4" rotation="-80 0 0"></a-entity>
+      <a-entity light="type: spot; color: #fff1dc; intensity: 2.1; angle: 22; penumbra: 0.45; castShadow: true" position="-2.8 6 2" rotation="-82 0 0"></a-entity>
+      <a-entity light="type: spot; color: #fff1dc; intensity: 2.1; angle: 22; penumbra: 0.45; castShadow: true" position="2.8 6 2" rotation="-82 0 0"></a-entity>
+
+      <!-- Hall shell -->
+      <a-box position="0 4 0" depth="20" width="16" height="8" material="color: #e7e2d8; side: back; roughness: 1"></a-box>
+      <a-plane position="0 0 0" rotation="-90 0 0" width="16" height="20" material="color: #c8b79b; roughness: 0.95; metalness: 0.05"></a-plane>
+      <a-plane position="0 7.95 0" rotation="90 0 0" width="16" height="20" material="color: #f4efe5; roughness: 1"></a-plane>
+
+      <!-- Ceiling strips -->
+      <a-box position="-4 7.65 -1" width="1.2" height="0.08" depth="16" material="color: #f8f4eb; emissive: #fff5df; emissiveIntensity: 0.5"></a-box>
+      <a-box position="0 7.65 -1" width="1.2" height="0.08" depth="16" material="color: #f8f4eb; emissive: #fff5df; emissiveIntensity: 0.5"></a-box>
+      <a-box position="4 7.65 -1" width="1.2" height="0.08" depth="16" material="color: #f8f4eb; emissive: #fff5df; emissiveIntensity: 0.5"></a-box>
+
+      <!-- Logo banners -->
+      <a-plane position="-7.8 4 -6" rotation="0 90 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="-7.8 4 0" rotation="0 90 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="-7.8 4 6" rotation="0 90 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="7.8 4 -6" rotation="0 -90 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="7.8 4 0" rotation="0 -90 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="7.8 4 6" rotation="0 -90 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="-4 4 -9.8" rotation="0 0 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="0 4 -9.8" rotation="0 0 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="4 4 -9.8" rotation="0 0 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+      <a-plane position="0 4 9.8" rotation="0 180 0" width="2.2" height="4" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+
+      <!-- Decorative wall text -->
+      <a-text value="PIERCE VR ARCHAEOLOGICAL MUSEUM" position="0 6.4 9.35" rotation="0 180 0" align="center" color="#6d5f4b" width="10"></a-text>
+
+      <!-- Pedestal set -->
+      <a-entity id="discobolusPedestal" position="-4 0 -4.5">
+        <a-box width="1.7" height="0.92" depth="1.7" material="color: #eee8df; roughness: 0.9"></a-box>
+        <a-text value="Ο ΔΙΣΚΟΒΟΛΟΣ" position="0 0.06 0.88" align="center" color="#2e2e2e" width="2.2"></a-text>
+        <a-entity gltf-model="#discobolusAsset" fit-model="targetHeight: 2.2; baseY: 0.48; yaw: 14"></a-entity>
+        <a-ring class="clickable" open-exhibit="key: discobolus" position="0 2.55 1.25" rotation="0 0 0" radius-inner="0.16" radius-outer="0.24" material="color: #b8103b; shader: flat; opacity: 0.95"></a-ring>
+        <a-text value="Άνοιγμα" position="0 2.55 1.27" align="center" color="#ffffff" width="2"></a-text>
+      </a-entity>
+
+      <a-entity id="charioteerPedestal" position="0 0 -4.7">
+        <a-box width="1.9" height="0.95" depth="1.9" material="color: #eee8df; roughness: 0.9"></a-box>
+        <a-text value="Ο ΗΝΙΟΧΟΣ" position="0 0.08 0.99" align="center" color="#2e2e2e" width="2.2"></a-text>
+        <a-entity gltf-model="#charioteerAsset" fit-model="targetHeight: 2.25; baseY: 0.5; yaw: -4"></a-entity>
+        <a-ring class="clickable" open-exhibit="key: charioteer" position="0 2.7 1.35" radius-inner="0.16" radius-outer="0.24" material="color: #b8103b; shader: flat; opacity: 0.95"></a-ring>
+        <a-text value="Άνοιγμα" position="0 2.7 1.37" align="center" color="#ffffff" width="2"></a-text>
+      </a-entity>
+
+      <a-entity id="doryphorosPedestal" position="4 0 -4.5">
+        <a-box width="1.7" height="0.92" depth="1.7" material="color: #eee8df; roughness: 0.9"></a-box>
+        <a-text value="Ο ΔΟΡΥΦΟΡΟΣ" position="0 0.06 0.88" align="center" color="#2e2e2e" width="2.2"></a-text>
+        <a-entity gltf-model="#doryphorosAsset" fit-model="targetHeight: 2.15; baseY: 0.48; yaw: 10"></a-entity>
+        <a-ring class="clickable" open-exhibit="key: doryphoros" position="0 2.58 1.25" radius-inner="0.16" radius-outer="0.24" material="color: #b8103b; shader: flat; opacity: 0.95"></a-ring>
+        <a-text value="Άνοιγμα" position="0 2.58 1.27" align="center" color="#ffffff" width="2"></a-text>
+      </a-entity>
+
+      <a-entity id="aphroditePedestal" position="-2.8 0 2.5">
+        <a-box width="1.8" height="0.95" depth="1.8" material="color: #eee8df; roughness: 0.9"></a-box>
+        <a-text value="Η ΑΦΡΟΔΙΤΗ ΤΗΣ ΜΗΛΟΥ" position="0 0.08 0.94" align="center" color="#2e2e2e" width="2.5"></a-text>
+        <a-entity gltf-model="#aphroditeAsset" fit-model="targetHeight: 2.25; baseY: 0.5; yaw: 10"></a-entity>
+        <a-ring class="clickable" open-exhibit="key: aphrodite" position="0 2.72 1.3" radius-inner="0.16" radius-outer="0.24" material="color: #b8103b; shader: flat; opacity: 0.95"></a-ring>
+        <a-text value="Άνοιγμα" position="0 2.72 1.32" align="center" color="#ffffff" width="2"></a-text>
+      </a-entity>
+
+      <a-entity id="zeusPedestal" position="2.8 0 2.5">
+        <a-box width="1.85" height="0.95" depth="1.85" material="color: #eee8df; roughness: 0.9"></a-box>
+        <a-text value="Ο ΔΙΑΣ ΤΟΥ ΑΡΤΕΜΙΣΙΟΥ" position="0 0.08 0.96" align="center" color="#2e2e2e" width="2.5"></a-text>
+        <a-entity gltf-model="#zeusAsset" fit-model="targetHeight: 2.35; baseY: 0.5; yaw: -12"></a-entity>
+        <a-ring class="clickable" open-exhibit="key: zeus" position="0 2.85 1.32" radius-inner="0.16" radius-outer="0.24" material="color: #b8103b; shader: flat; opacity: 0.95"></a-ring>
+        <a-text value="Άνοιγμα" position="0 2.85 1.34" align="center" color="#ffffff" width="2"></a-text>
+      </a-entity>
+
+      <!-- Teleport markers / arrows -->
+      <a-entity id="tp-center" position="0 1.6 4.8"></a-entity>
+      <a-entity id="tp-discobolus" position="-4 1.6 -6.6"></a-entity>
+      <a-entity id="tp-charioteer" position="0 1.6 -6.8"></a-entity>
+      <a-entity id="tp-doryphoros" position="4 1.6 -6.6"></a-entity>
+      <a-entity id="tp-aphrodite" position="-2.8 1.6 0.4"></a-entity>
+      <a-entity id="tp-zeus" position="2.8 1.6 0.4"></a-entity>
+
+      <a-entity position="0 0.03 4.8">
+        <a-circle class="clickable" gaze-teleport="target: #tp-center; rotation: 0 180 0" rotation="-90 0 0" radius="0.55" material="color: #8c1637; opacity: 0.8"></a-circle>
+        <a-text value="▼" rotation="-90 0 0" position="0 0.001 0" align="center" color="#ffffff" width="2"></a-text>
+      </a-entity>
+      <a-entity position="-4 0.03 -6.1">
+        <a-circle class="clickable" gaze-teleport="target: #tp-discobolus; rotation: 0 25 0" rotation="-90 0 0" radius="0.46" material="color: #8c1637; opacity: 0.8"></a-circle>
+        <a-text value="▼" rotation="-90 0 0" position="0 0.001 0" align="center" color="#ffffff" width="1.8"></a-text>
+      </a-entity>
+      <a-entity position="0 0.03 -6.25">
+        <a-circle class="clickable" gaze-teleport="target: #tp-charioteer; rotation: 0 0 0" rotation="-90 0 0" radius="0.46" material="color: #8c1637; opacity: 0.8"></a-circle>
+        <a-text value="▼" rotation="-90 0 0" position="0 0.001 0" align="center" color="#ffffff" width="1.8"></a-text>
+      </a-entity>
+      <a-entity position="4 0.03 -6.1">
+        <a-circle class="clickable" gaze-teleport="target: #tp-doryphoros; rotation: 0 -25 0" rotation="-90 0 0" radius="0.46" material="color: #8c1637; opacity: 0.8"></a-circle>
+        <a-text value="▼" rotation="-90 0 0" position="0 0.001 0" align="center" color="#ffffff" width="1.8"></a-text>
+      </a-entity>
+      <a-entity position="-2.8 0.03 0.1">
+        <a-circle class="clickable" gaze-teleport="target: #tp-aphrodite; rotation: 0 62 0" rotation="-90 0 0" radius="0.46" material="color: #8c1637; opacity: 0.8"></a-circle>
+        <a-text value="▼" rotation="-90 0 0" position="0 0.001 0" align="center" color="#ffffff" width="1.8"></a-text>
+      </a-entity>
+      <a-entity position="2.8 0.03 0.1">
+        <a-circle class="clickable" gaze-teleport="target: #tp-zeus; rotation: 0 -62 0" rotation="-90 0 0" radius="0.46" material="color: #8c1637; opacity: 0.8"></a-circle>
+        <a-text value="▼" rotation="-90 0 0" position="0 0.001 0" align="center" color="#ffffff" width="1.8"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- Inspection space -->
+    <a-entity id="inspectionRoot" visible="false">
+      <a-sky color="#060708"></a-sky>
+      <a-entity light="type: ambient; color: #d7d9de; intensity: 0.8"></a-entity>
+      <a-entity light="type: spot; color: #fff4e1; intensity: 2.7; angle: 26; penumbra: 0.5" position="0 5 1" rotation="-72 0 0"></a-entity>
+      <a-cylinder position="0 0 0" radius="1.45" height="0.18" material="color: #ddd4c6; roughness: 0.95"></a-cylinder>
+      <a-entity id="inspectionModel" position="0 0 0" gltf-model="#discobolusAsset" fit-model="targetHeight: 3.0; baseY: 0.15; inspection: true"></a-entity>
+      <a-text id="inspectionTitle" value="" position="0 3.55 -2.1" align="center" color="#ffffff" width="6"></a-text>
+      <a-ring class="clickable" close-inspection position="0 1.45 -1.4" radius-inner="0.18" radius-outer="0.26" material="color: #b8103b; shader: flat; opacity: 0.96"></a-ring>
+      <a-text value="Επιστροφή" position="0 1.45 -1.38" align="center" color="#ffffff" width="2.5"></a-text>
+      <a-plane position="0 4.7 -4" width="3.2" height="1.5" material="src: #logoPierce; transparent: true; shader: flat"></a-plane>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
